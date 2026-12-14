@@ -1,0 +1,34 @@
+@page "/posts/{SlugText}"
+@inject IPostStore Posts
+@inject NavigationManager Navigation
+
+@if (_post is not null)
+{
+    <PageTitle>@_post.Title · n20.blog</PageTitle>
+    <HeadContent><meta name="description" content="@_post.Summary" /></HeadContent>
+
+    <article>
+        <h1>@_post.Title</h1>
+        <PostMeta Date="_post.PublishedAt!.Value" Minutes="PostMarkdown.ReadingMinutes(_post.Body)" />
+        @* Markdig output with raw HTML disabled and unsafe links removed (PostMarkdown). *@
+        <div class="body">@((MarkupString)PostMarkdown.ToHtml(_post.Body))</div>
+    </article>
+}
+
+@code {
+    [Parameter] public string SlugText { get; set; } = "";
+
+    private Post? _post;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Slug.TryParse(SlugText, out var slug))
+        {
+            _post = await Posts.GetPublishedAsync(slug);
+        }
+        if (_post is null)
+        {
+            Navigation.NotFound(); // 404 with the NotFound page; drafts look the same as missing posts
+        }
+    }
+}
