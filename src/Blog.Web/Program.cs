@@ -2,14 +2,18 @@ using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.EntityFrameworkCore;
 using Blog.Core;
+using Blog.Web.Auth;
 using Blog.Web.Components;
 using Blog.Web.Data;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Static server rendering: readers get plain HTML, no circuit or WebSocket, so any replica can serve any
-// request. The publishing area (milestone 4) adds interactivity only where it is needed.
-builder.Services.AddRazorComponents();
+// Static server rendering for readers: plain HTML, no circuit or WebSocket, so any replica can serve any
+// request. Only the publishing area under /admin is interactive.
+builder.Services.AddRazorComponents()
+    .AddInteractiveServerComponents();
+builder.Services.AddOwnerAccess();
+builder.Services.AddCascadingAuthenticationState();
 
 var connectionString = builder.Configuration.GetConnectionString("Blog")
     ?? throw new InvalidOperationException("ConnectionStrings:Blog is required (env ConnectionStrings__Blog).");
@@ -42,6 +46,8 @@ if (!app.Environment.IsDevelopment())
 }
 app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
 // No HTTPS redirection or HSTS: TLS ends at Cloudflare, and cloudflared reaches the pod over plain HTTP.
+app.UseAuthentication();
+app.UseAuthorization();
 app.UseAntiforgery();
 
 // Liveness: the process is up. Runs no registered checks, so a broken dependency never restarts the pod.
@@ -50,7 +56,11 @@ app.MapHealthChecks("/healthz", new HealthCheckOptions { Predicate = _ => false 
 app.MapHealthChecks("/readyz", new HealthCheckOptions { Predicate = c => c.Tags.Contains("ready") });
 
 app.MapStaticAssets();
-app.MapRazorComponents<App>();
+app.MapRazorComponents<App>()
+    .AddInteractiveServerRenderMode();
+// The publishing area's circuit. Cloudflare Access protects only /admin, so the WebSocket connects under it
+// (App.razor points Blazor there), and the hub asks for the same owner policy as the pages.
+app.MapBlazorHub("/admin/_blazor").RequireAuthorization(Policies.Owner);
 
 app.Run();
 
