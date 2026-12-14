@@ -7,7 +7,7 @@ namespace Blog.Tests;
 /// Every page shows which release is running, like the dashboard and the pad. CI builds a tag vX.Y.Z with
 /// -p:Version=X.Y.Z; the SDK appends "+commit", which the page leaves out.
 /// </summary>
-public class AppVersionTests(WebApplicationFactory<Program> factory) : IClassFixture<WebApplicationFactory<Program>>
+public class AppVersionTests(BlogFactory factory) : IClassFixture<BlogFactory>
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
