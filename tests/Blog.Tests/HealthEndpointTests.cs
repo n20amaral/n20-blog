@@ -44,8 +44,10 @@ public class ReadinessWithoutDatabaseTests
     {
         // Nothing listens on port 1, like a Postgres primary in the middle of a failover: the pod leaves the
         // Service, but Kubernetes doesn't restart it.
-        await using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(b => b.UseSetting(
-            "ConnectionStrings:Blog", "Host=127.0.0.1;Port=1;Username=x;Password=x;Timeout=2"));
+        await using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(b => b
+            .UseSetting("ConnectionStrings:Blog", "Host=127.0.0.1;Port=1;Username=x;Password=x;Timeout=2")
+            .UseSetting("CloudflareAccess:TeamDomain", TestTokens.TeamDomain)
+            .UseSetting("CloudflareAccess:Audience", TestTokens.Audience));
         var client = factory.CreateClient();
 
         Assert.Equal(HttpStatusCode.ServiceUnavailable, (await client.GetAsync("/readyz", Ct)).StatusCode);

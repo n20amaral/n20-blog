@@ -1,0 +1,49 @@
+@using System.Globalization
+@page "/admin"
+@attribute [Authorize(Policy = Policies.Owner)]
+@layout AdminLayout
+@inject IPostStore Posts
+
+<PageTitle>Publishing · n20.blog</PageTitle>
+
+<div class="admin-head">
+    <h1>Posts</h1>
+    <a class="btn primary" href="/admin/posts/new">New post</a>
+</div>
+
+@if (_posts.Count == 0)
+{
+    <p class="empty">No posts yet.</p>
+}
+else
+{
+    <ul class="admin-list">
+        @foreach (var post in _posts)
+        {
+            <li>
+                <div>
+                    <a href="/admin/posts/@post.Id">@post.Title</a>
+                    @if (post.IsPublished)
+                    {
+                        <span class="badge pub">Published</span>
+                    }
+                    else
+                    {
+                        <span class="badge">Draft</span>
+                    }
+                    <div class="state">@State(post)</div>
+                </div>
+            </li>
+        }
+    </ul>
+}
+
+@code {
+    private IReadOnlyList<Post> _posts = [];
+
+    protected override async Task OnInitializedAsync() => _posts = await Posts.ListAllAsync();
+
+    private static string State(Post post) => post.PublishedAt is { } published
+        ? $"Published {published.ToString("d MMM yyyy", CultureInfo.InvariantCulture)} · edited {post.UpdatedAt.ToString("d MMM yyyy", CultureInfo.InvariantCulture)}"
+        : $"Edited {post.UpdatedAt.ToString("d MMM yyyy HH:mm", CultureInfo.InvariantCulture)} UTC";
+}

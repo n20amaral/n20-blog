@@ -12,9 +12,29 @@
 </head>
 
 <body>
-    @* Readers get plain server-rendered HTML: no blazor.web.js, no circuit, no WebSocket, so any replica can
-       answer any request. The publishing area (milestone 4) adds the script only on its own pages. *@
     <Routes />
+    @* Readers get plain server-rendered HTML: no blazor.web.js, no circuit, no WebSocket, so any replica can
+       answer any request. Only the publishing area loads Blazor. *@
+    @if (IsPublishingArea)
+    {
+        <script src="@Assets["_framework/blazor.web.js"]" autostart="false"></script>
+        @* Several replicas sit behind Cloudflare Tunnel, which sends each request to any of them, so the circuit
+           opens one WebSocket with no negotiate round trip (as in n20-pad). Its hub is under /admin, the only
+           path Cloudflare Access protects, so Access adds its token to the WebSocket request too. *@
+        <script>
+            Blazor.start({
+                circuit: {
+                    configureSignalR: builder => builder.withUrl("/admin/_blazor", { skipNegotiation: true, transport: 1 })
+                }
+            });
+        </script>
+    }
 </body>
 
 </html>
+
+@code {
+    [CascadingParameter] private HttpContext? HttpContext { get; set; }
+
+    private bool IsPublishingArea => HttpContext?.Request.Path.StartsWithSegments("/admin") == true;
+}

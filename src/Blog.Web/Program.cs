@@ -1,15 +1,24 @@
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using Blog.Core;
+using Blog.Web.Auth;
 using Blog.Web.Components;
 using Blog.Web.Data;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Static server rendering: readers get plain HTML, no circuit or WebSocket, so any replica can serve any
-// request. The publishing area (milestone 4) adds interactivity only where it is needed.
-builder.Services.AddRazorComponents();
+// Static server rendering for readers: plain HTML, no circuit or WebSocket, so any replica can serve any
+// request. Only the publishing area under /admin is interactive.
+builder.Services.AddRazorComponents()
+    .AddInteractiveServerComponents();
+builder.Services.AddOwnerAccess();
+// The editor sends the whole textarea on every keystroke. Allow the longest post even if every character is
+// JSON-escaped (6 bytes), plus room for the envelope.
+builder.Services.AddOptions<HubOptions>().Configure(hub =>
+    hub.MaximumReceiveMessageSize = PostDraft.MaxBodyLength * 6L + 64 * 1024);
+builder.Services.AddCascadingAuthenticationState();
 
 var connectionString = builder.Configuration.GetConnectionString("Blog")
     ?? throw new InvalidOperationException("ConnectionStrings:Blog is required (env ConnectionStrings__Blog).");
@@ -36,12 +45,30 @@ if (args.Contains("--migrate"))
     return;
 }
 
+// AddInteractiveServerRenderMode also maps the circuit hub at /_blazor, outside Cloudflare Access. The editor
+// connects to /admin/_blazor instead, so the default hub (and its negotiate endpoint) answers a bare 404,
+// before the status code pages, which would re-run a POST against /not-found.
+// /_blazor/initializers and /_blazor/disconnect stay: the client calls them, and they open no circuit.
+app.Use((context, next) =>
+{
+    var path = context.Request.Path;
+    if (path.Equals("/_blazor", StringComparison.OrdinalIgnoreCase)
+        || path.Equals("/_blazor/negotiate", StringComparison.OrdinalIgnoreCase))
+    {
+        context.Response.StatusCode = StatusCodes.Status404NotFound;
+        return Task.CompletedTask;
+    }
+    return next(context);
+});
+
 if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/Error", createScopeForErrors: true);
 }
 app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
 // No HTTPS redirection or HSTS: TLS ends at Cloudflare, and cloudflared reaches the pod over plain HTTP.
+app.UseAuthentication();
+app.UseAuthorization();
 app.UseAntiforgery();
 
 // Liveness: the process is up. Runs no registered checks, so a broken dependency never restarts the pod.
@@ -50,7 +77,11 @@ app.MapHealthChecks("/healthz", new HealthCheckOptions { Predicate = _ => false 
 app.MapHealthChecks("/readyz", new HealthCheckOptions { Predicate = c => c.Tags.Contains("ready") });
 
 app.MapStaticAssets();
-app.MapRazorComponents<App>();
+app.MapRazorComponents<App>()
+    .AddInteractiveServerRenderMode();
+// The publishing area's circuit. Cloudflare Access protects only /admin, so the WebSocket connects under it
+// (App.razor points Blazor there), and the hub asks for the same owner policy as the pages.
+app.MapBlazorHub("/admin/_blazor").RequireAuthorization(Policies.Owner);
 
 app.Run();
 

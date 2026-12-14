@@ -30,7 +30,11 @@ public interface IPostStore
 }
 
 /// <summary>What the author writes.</summary>
-public sealed record PostDraft(string Title, Slug Slug, string Summary, string Body);
+public sealed record PostDraft(string Title, Slug Slug, string Summary, string Body)
+{
+    /// <summary>About 15,000 words. The editor sends the whole text to the server as you type, so it has a limit.</summary>
+    public const int MaxBodyLength = 100_000;
+}
 
 public sealed record Post(
     Guid Id,

@@ -6,6 +6,11 @@ set:
     host: pg-rw.databases.svc
     name: blog
     secretName: blog-db
+  cloudflareAccess:
+    teamDomain: https://n20space.cloudflareaccess.com
+    audience: blog-aud
+  blog:
+    owners: [owner@example.com]
 chart:
   appVersion: 1.2.3
 tests:

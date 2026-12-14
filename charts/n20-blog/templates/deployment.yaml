@@ -38,6 +38,21 @@ spec:
               protocol: TCP
           env:
             {{- include "n20-blog.databaseEnv" . | nindent 12 }}
+            - name: CloudflareAccess__TeamDomain
+              value: {{ required "cloudflareAccess.teamDomain is required" .Values.cloudflareAccess.teamDomain | quote }}
+            - name: CloudflareAccess__Audience
+              value: {{ required "cloudflareAccess.audience is required" .Values.cloudflareAccess.audience | quote }}
+            {{- if not .Values.blog.owners }}
+            {{- fail "blog.owners needs at least one email" }}
+            {{- end }}
+            {{- range $i, $owner := .Values.blog.owners }}
+            - name: Blog__Owners__{{ $i }}
+              value: {{ $owner | quote }}
+            {{- end }}
+            {{- with .Values.blog.publicUrl }}
+            - name: Blog__PublicUrl
+              value: {{ . | quote }}
+            {{- end }}
           livenessProbe:
             httpGet:
               path: /healthz
