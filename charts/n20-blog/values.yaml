@@ -26,6 +26,18 @@ database:
   name: ""         # e.g. blog
   secretName: ""   # Secret with keys "username" and "password"
 
+# Required. The Cloudflare Access application in front of https://<blog host>/admin (only /admin: readers
+# need no login). The app checks Access's token itself and only lets owners publish.
+cloudflareAccess:
+  teamDomain: ""   # https://<team>.cloudflareaccess.com
+  audience: ""     # the Access application's AUD tag
+
+blog:
+  # Required. Emails allowed to publish (as Access reports them).
+  owners: []
+  # Where readers find the blog, e.g. https://blog.n20.space/. Logging out returns there; unset = site root.
+  publicUrl: ""
+
 resources:
   requests:
     cpu: 25m

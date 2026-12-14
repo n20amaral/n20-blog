@@ -49,6 +49,7 @@ jobs:
       - run: >
           helm lint charts/n20-blog --strict
           --set database.host=lint --set database.name=lint --set database.secretName=lint
+          --set cloudflareAccess.teamDomain=https://lint --set cloudflareAccess.audience=lint --set "blog.owners={lint@example.com}"
       - run: helm unittest charts/n20-blog
 
   image:
