@@ -35,7 +35,13 @@ public class EditorTests : BunitContext, IAsyncLifetime
 
     private IRenderedComponent<EditPost> OpenNew() => Render<EditPost>();
 
-    private IRenderedComponent<EditPost> Open(Guid id) => Render<EditPost>(p => p.Add(x => x.Id, id));
+    /// <summary>Opens an existing post and waits until it has loaded from the database.</summary>
+    private IRenderedComponent<EditPost> Open(Guid id)
+    {
+        var page = Render<EditPost>(p => p.Add(x => x.Id, id));
+        page.WaitForAssertion(() => Assert.True(page.FindAll("#title, .missing").Count > 0), TimeSpan.FromSeconds(5));
+        return page;
+    }
 
     private async Task<Post> ExistingAsync(string title = "Hello world", string body = "Body", bool publish = false)
     {

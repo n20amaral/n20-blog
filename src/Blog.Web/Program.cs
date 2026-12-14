@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using Blog.Core;
 using Blog.Web.Auth;
@@ -13,6 +14,10 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 builder.Services.AddOwnerAccess();
+// The editor sends the whole textarea on every keystroke. Allow the longest post even if every character is
+// JSON-escaped (6 bytes), plus room for the envelope.
+builder.Services.AddOptions<HubOptions>().Configure(hub =>
+    hub.MaximumReceiveMessageSize = PostDraft.MaxBodyLength * 6L + 64 * 1024);
 builder.Services.AddCascadingAuthenticationState();
 
 var connectionString = builder.Configuration.GetConnectionString("Blog")

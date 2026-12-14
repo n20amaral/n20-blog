@@ -16,7 +16,7 @@ public class EditorPageTests(BlogFactory factory) : IClassFixture<BlogFactory>
     {
         var html = await factory.CreateSignedInClient().GetStringAsync("/admin/posts/new", Ct);
 
-        Assert.Contains("_framework/blazor.web.js", html);
+        Assert.Contains("<script src=\"_framework/blazor.web.", html);
         // Replicas sit behind Cloudflare Tunnel: no negotiate round trip that could land on another pod (as in
         // n20-pad), and the hub path is under /admin so Access adds its token to the WebSocket request.
         Assert.Contains("withUrl(\"/admin/_blazor\", { skipNegotiation: true, transport: 1 })", html);

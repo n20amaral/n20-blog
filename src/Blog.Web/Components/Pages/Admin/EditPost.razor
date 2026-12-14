@@ -2,7 +2,238 @@
 @page "/admin/posts/{Id:guid}"
 @attribute [Authorize(Policy = Policies.Owner)]
 @layout AdminLayout
+@rendermode InteractiveServer
+@using System.Globalization
+@inject IPostStore Posts
+@inject NavigationManager Navigation
+@inject TimeProvider Time
+
+<PageTitle>@(string.IsNullOrWhiteSpace(_title) ? "New post" : _title) · Publishing · n20.blog</PageTitle>
+
+@if (_missing)
+{
+    <p class="empty missing">This post doesn't exist. <a href="/admin">All posts</a></p>
+}
+else if (Id is not null && _post is null)
+{
+    <p class="empty loading">Loading…</p>
+}
+else
+{
+    <div class="editor">
+        <label for="title">Title</label>
+        <input id="title" class="title" @bind="_title" @bind:event="oninput" @bind:after="TitleChanged" />
+
+        <label for="slug">Address <span class="hint">/posts/@_slug</span></label>
+        <input id="slug" class="slug" @bind="_slug" @bind:event="oninput" @bind:after="SlugChanged" />
+
+        <label for="summary">Summary <span class="hint">shown under the title in the list</span></label>
+        <input id="summary" class="summary-input" @bind="_summary" @bind:event="oninput" @bind:after="Changed" />
+
+        <div class="split">
+            <div>
+                <label for="body">Markdown</label>
+                <textarea id="body" @bind="_body" @bind:event="oninput" @bind:after="Changed"></textarea>
+            </div>
+            <div class="preview">
+                <label>Preview</label>
+                <article><div class="body">@((MarkupString)PostMarkdown.ToHtml(_body))</div></article>
+            </div>
+        </div>
+
+        @if (_error is not null)
+        {
+            <p class="error" role="alert">@_error</p>
+        }
+
+        <div class="actions">
+            <span class="saved" role="status">@StatusText</span>
+            @if (_post is not null)
+            {
+                @if (_confirmDelete)
+                {
+                    <button class="btn confirm-delete" @onclick="DeleteAsync" disabled="@_busy">Really delete?</button>
+                    <button class="btn" @onclick="() => _confirmDelete = false">Keep it</button>
+                }
+                else
+                {
+                    <button class="btn delete" @onclick="() => _confirmDelete = true" disabled="@_busy">Delete</button>
+                }
+                @if (_post.IsPublished)
+                {
+                    <button class="btn unpublish" @onclick="UnpublishAsync" disabled="@_busy">Unpublish</button>
+                    <a class="btn view" href="/posts/@_post.Slug" target="_blank">View</a>
+                }
+                else
+                {
+                    <button class="btn publish" @onclick="PublishAsync" disabled="@_busy">Publish</button>
+                }
+            }
+            <button class="btn primary save" @onclick="SaveAsync" disabled="@_busy">Save</button>
+        </div>
+    </div>
+}
 
 @code {
     [Parameter] public Guid? Id { get; set; }
+
+    private Post? _post;
+    private bool _missing;
+    private string _title = "";
+    private string _slug = "";
+    private string _summary = "";
+    private string _body = "";
+    private bool _slugTyped;
+    private bool _dirty;
+    private bool _busy;
+    private bool _confirmDelete;
+    private string? _error;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (Id is not { } id || _post?.Id == id)
+        {
+            return; // a new post, or the one just saved (Save navigates to its own address)
+        }
+        _post = await Posts.GetAsync(id);
+        _missing = _post is null;
+        if (_post is not null)
+        {
+            (_title, _slug, _summary, _body) = (_post.Title, _post.Slug.Value, _post.Summary, _post.Body);
+            _slugTyped = true; // an existing address only changes when edited by hand
+            _dirty = false;
+        }
+    }
+
+    private string StatusText
+    {
+        get
+        {
+            var saved = _dirty ? "Unsaved changes"
+                : _post is null ? "Not saved yet"
+                : $"Saved {SavedAt(_post.UpdatedAt)} UTC";
+            var state = _post?.PublishedAt is { } published
+                ? $"Published {published.ToString("d MMM yyyy", CultureInfo.InvariantCulture)}"
+                : "Draft";
+            return $"{saved} · {state}";
+        }
+    }
+
+    /// <summary>"14:05" today, "12 Dec 14:05" before.</summary>
+    private string SavedAt(DateTimeOffset at) => at.ToString(
+        at.UtcDateTime.Date == Time.GetUtcNow().UtcDateTime.Date ? "HH:mm" : "d MMM HH:mm",
+        CultureInfo.InvariantCulture);
+
+    private void TitleChanged()
+    {
+        if (!_slugTyped)
+        {
+            _slug = Slug.FromTitle(_title).Value;
+        }
+        Changed();
+    }
+
+    private void SlugChanged()
+    {
+        _slugTyped = true;
+        Changed();
+    }
+
+    private void Changed()
+    {
+        _dirty = true;
+        _confirmDelete = false;
+    }
+
+    private async Task<bool> SaveCoreAsync()
+    {
+        _error = Validate(out var draft);
+        if (draft is null)
+        {
+            return false;
+        }
+
+        var result = _post is null ? await Posts.CreateAsync(draft) : await Posts.UpdateAsync(_post.Id, draft);
+        switch (result.Status)
+        {
+            case SaveStatus.Saved:
+                _post = result.Post;
+                _dirty = false;
+                return true;
+            case SaveStatus.SlugTaken:
+                _error = "Another post already uses this address.";
+                return false;
+            default:
+                _error = "This post was deleted meanwhile.";
+                return false;
+        }
+    }
+
+    private string? Validate(out PostDraft? draft)
+    {
+        draft = null;
+        if (string.IsNullOrWhiteSpace(_title))
+        {
+            return "Give the post a title.";
+        }
+        if (!Slug.TryParse(_slug, out var slug))
+        {
+            return "Use lowercase letters, digits and single hyphens.";
+        }
+        if (_body.Length > PostDraft.MaxBodyLength)
+        {
+            return $"The post is too long: {_body.Length:N0} characters, at most {PostDraft.MaxBodyLength:N0}.";
+        }
+        draft = new PostDraft(_title.Trim(), slug, _summary.Trim(), _body);
+        return null;
+    }
+
+    private Task SaveAsync() => RunAsync(async () =>
+    {
+        var isNew = _post is null;
+        if (await SaveCoreAsync() && isNew)
+        {
+            Navigation.NavigateTo($"/admin/posts/{_post!.Id}", replace: true);
+        }
+    });
+
+    private Task PublishAsync() => RunAsync(async () =>
+    {
+        if (await SaveCoreAsync() && await Posts.PublishAsync(_post!.Id))
+        {
+            _post = await Posts.GetAsync(_post.Id);
+        }
+    });
+
+    private Task UnpublishAsync() => RunAsync(async () =>
+    {
+        if (await Posts.UnpublishAsync(_post!.Id))
+        {
+            _post = await Posts.GetAsync(_post.Id);
+        }
+    });
+
+    private Task DeleteAsync() => RunAsync(async () =>
+    {
+        await Posts.DeleteAsync(_post!.Id);
+        Navigation.NavigateTo("/admin", forceLoad: true);
+    });
+
+    /// <summary>One action at a time: the buttons are disabled while it runs.</summary>
+    private async Task RunAsync(Func<Task> action)
+    {
+        if (_busy)
+        {
+            return;
+        }
+        _busy = true;
+        try
+        {
+            await action();
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
 }
