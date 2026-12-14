@@ -36,6 +36,8 @@ spec:
             - name: http
               containerPort: 8080
               protocol: TCP
+          env:
+            {{- include "n20-blog.databaseEnv" . | nindent 12 }}
           livenessProbe:
             httpGet:
               path: /healthz

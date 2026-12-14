@@ -1,5 +1,5 @@
 # Two replicas on different nodes, so the blog stays up when a node fails.
-# Posts live in Postgres (milestone 2), so every replica serves the same posts.
+# Posts live in Postgres, so every replica serves the same posts.
 replicaCount: 2
 
 image:
@@ -18,6 +18,13 @@ service:
   # keep a browser on one pod; it also stops Cilium from sending the Service through Envoy, where homelab-gitops
   # can add cookie stickiness (CiliumEnvoyConfig) for the interactive publishing area.
   sessionAffinity: None
+
+# Required. Postgres, e.g. the CloudNativePG cluster's read-write Service.
+database:
+  host: ""         # e.g. pg-rw.databases.svc
+  port: 5432
+  name: ""         # e.g. blog
+  secretName: ""   # Secret with keys "username" and "password"
 
 resources:
   requests:
