@@ -1,0 +1,36 @@
+suite: migrate job
+templates:
+  - templates/migrate-job.yaml
+set:
+  database:
+    host: pg-rw.databases.svc
+    name: blog
+    secretName: blog-db
+tests:
+  - it: migrates the database once per install or upgrade, before the new pods start
+    release: { name: blog }
+    chart: { appVersion: 1.2.3 }
+    asserts:
+      - isKind: { of: Job }
+      - equal: { path: metadata.name, value: blog-n20-blog-migrate }
+      - equal:
+          path: metadata.annotations
+          value:
+            helm.sh/hook: pre-install,pre-upgrade
+            helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+      - equal: { path: spec.backoffLimit, value: 3 }
+      - equal: { path: spec.template.spec.restartPolicy, value: Never }
+      - equal: { path: "spec.template.spec.containers[0].image", value: "ghcr.io/n20amaral/n20-blog:1.2.3" }
+      - equal: { path: "spec.template.spec.containers[0].args", value: [--migrate] }
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: DB_PASSWORD
+            valueFrom: { secretKeyRef: { name: blog-db, key: password } }
+      - equal: { path: spec.template.spec.automountServiceAccountToken, value: false }
+      - equal:
+          path: spec.template.spec.containers[0].securityContext
+          value:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
