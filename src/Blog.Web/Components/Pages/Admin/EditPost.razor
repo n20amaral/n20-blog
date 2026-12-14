@@ -1,0 +1,8 @@
+@page "/admin/posts/new"
+@page "/admin/posts/{Id:guid}"
+@attribute [Authorize(Policy = Policies.Owner)]
+@layout AdminLayout
+
+@code {
+    [Parameter] public Guid? Id { get; set; }
+}
