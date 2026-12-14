@@ -40,6 +40,22 @@ if (args.Contains("--migrate"))
     return;
 }
 
+// AddInteractiveServerRenderMode also maps the circuit hub at /_blazor, outside Cloudflare Access. The editor
+// connects to /admin/_blazor instead, so the default hub (and its negotiate endpoint) answers a bare 404,
+// before the status code pages, which would re-run a POST against /not-found.
+// /_blazor/initializers and /_blazor/disconnect stay: the client calls them, and they open no circuit.
+app.Use((context, next) =>
+{
+    var path = context.Request.Path;
+    if (path.Equals("/_blazor", StringComparison.OrdinalIgnoreCase)
+        || path.Equals("/_blazor/negotiate", StringComparison.OrdinalIgnoreCase))
+    {
+        context.Response.StatusCode = StatusCodes.Status404NotFound;
+        return Task.CompletedTask;
+    }
+    return next(context);
+});
+
 if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/Error", createScopeForErrors: true);
