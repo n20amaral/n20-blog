@@ -7,6 +7,10 @@
     <BlazorDisableThrowNavigationException>true</BlazorDisableThrowNavigationException>
   </PropertyGroup>
 
+  <ItemGroup>
+    <ProjectReference Include="..\Blog.Core\Blog.Core.csproj" />
+  </ItemGroup>
+
   <!-- Container image via `dotnet publish -t:PublishContainer` (no Dockerfile).
        Chiseled Ubuntu: no shell or package manager, runs as non-root user "app" on port 8080. -->
   <PropertyGroup>
