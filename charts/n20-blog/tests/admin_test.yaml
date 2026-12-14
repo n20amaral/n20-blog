@@ -1,0 +1,62 @@
+suite: publishing area settings
+templates:
+  - templates/deployment.yaml
+set:
+  database:
+    host: pg-rw.databases.svc
+    name: blog
+    secretName: blog-db
+  cloudflareAccess:
+    teamDomain: https://n20space.cloudflareaccess.com
+    audience: blog-aud
+  blog:
+    owners: [owner@example.com, other@example.com]
+    publicUrl: https://blog.n20.space/
+tests:
+  - it: passes the Cloudflare Access application that protects /admin
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: { name: CloudflareAccess__TeamDomain, value: https://n20space.cloudflareaccess.com }
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: { name: CloudflareAccess__Audience, value: blog-aud }
+
+  - it: passes every owner email and the public address
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: { name: Blog__Owners__0, value: owner@example.com }
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: { name: Blog__Owners__1, value: other@example.com }
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: { name: Blog__PublicUrl, value: https://blog.n20.space/ }
+
+  - it: leaves the public address out when unset (logout then returns to the site root)
+    set:
+      blog: { publicUrl: "" }
+    asserts:
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content: { name: Blog__PublicUrl, value: "" }
+          any: true
+
+  - it: refuses to render without the Access team domain
+    set:
+      cloudflareAccess: { teamDomain: "" }
+    asserts:
+      - failedTemplate: { errorPattern: cloudflareAccess.teamDomain is required }
+
+  - it: refuses to render without the Access audience
+    set:
+      cloudflareAccess: { audience: "" }
+    asserts:
+      - failedTemplate: { errorPattern: cloudflareAccess.audience is required }
+
+  - it: refuses to render without at least one owner (nobody could publish)
+    set:
+      blog: { owners: [] }
+    asserts:
+      - failedTemplate: { errorPattern: blog.owners needs at least one email }
