@@ -13,6 +13,9 @@ public sealed class BlogOptions
 
     /// <summary>Emails allowed to publish. Cloudflare Access decides who reaches /admin; this decides who may write.</summary>
     public string[] Owners { get; set; } = [];
+
+    /// <summary>Where readers find the blog, e.g. https://blog.n20.space/. Logging out returns there.</summary>
+    public string? PublicUrl { get; set; }
 }
 
 public static class Policies

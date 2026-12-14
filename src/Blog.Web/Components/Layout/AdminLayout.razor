@@ -1,0 +1,40 @@
+@inherits LayoutComponentBase
+@inject IOptions<CloudflareAccessOptions> Access
+@inject IOptions<BlogOptions> Blog
+@inject NavigationManager Navigation
+
+<HeadContent><meta name="robots" content="noindex" /></HeadContent>
+
+<div class="column @Width">
+    <header class="masthead">
+        <a class="brand" href="/">n20<span>.blog</span></a>
+    </header>
+    <div class="adminbar">
+        <span><a href="/admin">Publishing</a> · <b>@_email</b></span>
+        <span><span class="version" title="Running version">@AppVersion.Current</span> · <a href="@LogoutUrl">Log out</a></span>
+    </div>
+    <main>
+        @Body
+    </main>
+</div>
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState>? AuthState { get; set; }
+
+    /// <summary>The editor pages (/admin/posts/...) use the wide column.</summary>
+    private string Width => Navigation.Uri.Contains("/admin/posts/", StringComparison.Ordinal) ? "wide" : "";
+
+    private string? _email;
+
+    // Team-domain logout: the Access cookie is scoped to /admin, so logging out on the blog's own domain can't
+    // clear it (same as the dashboard).
+    private string LogoutUrl => Access.Value.LogoutUrl(Blog.Value.PublicUrl ?? Navigation.BaseUri);
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (AuthState is not null)
+        {
+            _email = (await AuthState).User.Identity?.Name;
+        }
+    }
+}
