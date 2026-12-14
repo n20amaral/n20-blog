@@ -1,5 +1,9 @@
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.EntityFrameworkCore;
+using Blog.Core;
 using Blog.Web.Components;
+using Blog.Web.Data;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -7,9 +11,30 @@ var builder = WebApplication.CreateBuilder(args);
 // request. The publishing area (milestone 4) adds interactivity only where it is needed.
 builder.Services.AddRazorComponents();
 
-builder.Services.AddHealthChecks();
+var connectionString = builder.Configuration.GetConnectionString("Blog")
+    ?? throw new InvalidOperationException("ConnectionStrings:Blog is required (env ConnectionStrings__Blog).");
+builder.Services.AddDbContextFactory<BlogDbContext>(o => o.UseNpgsql(connectionString));
+// Keys for antiforgery tokens and the publishing area's cookies, in Postgres so every replica (and every new
+// pod after a restart) uses the same ones.
+builder.Services.AddDataProtection()
+    .SetApplicationName("n20-blog")
+    .PersistKeysToDbContext<BlogDbContext>();
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<IPostStore, EfPostStore>();
+
+builder.Services.AddHealthChecks()
+    .AddDbContextCheck<BlogDbContext>("database", tags: ["ready"]);
 
 var app = builder.Build();
+
+// `--migrate`: apply database migrations and exit. The Helm chart runs this once per release in a Job, so
+// several replicas never migrate at the same time. Locally: dotnet run --project src/Blog.Web -- --migrate
+if (args.Contains("--migrate"))
+{
+    await using var scope = app.Services.CreateAsyncScope();
+    await scope.ServiceProvider.GetRequiredService<BlogDbContext>().Database.MigrateAsync();
+    return;
+}
 
 if (!app.Environment.IsDevelopment())
 {
@@ -21,7 +46,7 @@ app.UseAntiforgery();
 
 // Liveness: the process is up. Runs no registered checks, so a broken dependency never restarts the pod.
 app.MapHealthChecks("/healthz", new HealthCheckOptions { Predicate = _ => false });
-// Readiness: checks tagged "ready" (the database, from milestone 2).
+// Readiness: checks tagged "ready" (the database).
 app.MapHealthChecks("/readyz", new HealthCheckOptions { Predicate = c => c.Tags.Contains("ready") });
 
 app.MapStaticAssets();
