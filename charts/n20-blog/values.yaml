@@ -1,0 +1,45 @@
+# Two replicas on different nodes, so the blog stays up when a node fails.
+# Posts live in Postgres (milestone 2), so every replica serves the same posts.
+replicaCount: 2
+
+image:
+  repository: ghcr.io/n20amaral/n20-blog
+  # Defaults to the chart's appVersion.
+  tag: ""
+  pullPolicy: IfNotPresent
+
+# Needed only if the GHCR package is private, e.g. [{ name: ghcr-pull }].
+imagePullSecrets: []
+
+service:
+  type: ClusterIP
+  port: 80
+  # None or ClientIP. Behind Cloudflare Tunnel the client IP is a cloudflared pod, so ClientIP affinity does not
+  # keep a browser on one pod; it also stops Cilium from sending the Service through Envoy, where homelab-gitops
+  # can add cookie stickiness (CiliumEnvoyConfig) for the interactive publishing area.
+  sessionAffinity: None
+
+resources:
+  requests:
+    cpu: 25m
+    memory: 96Mi
+  limits:
+    memory: 256Mi
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 1654   # "app" user of the chiseled .NET images
+  runAsGroup: 1654
+  fsGroup: 1654
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop: [ALL]
+
+nodeSelector: {}
+tolerations: []
+affinity: {}

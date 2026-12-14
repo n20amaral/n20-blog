@@ -1,0 +1,36 @@
+suite: service
+templates:
+  - templates/service.yaml
+tests:
+  - it: is a ClusterIP Service on port 80 to the http port (cloudflared points here)
+    asserts:
+      - isKind: { of: Service }
+      - equal: { path: spec.type, value: ClusterIP }
+      - equal:
+          path: spec.ports
+          value: [{ name: http, port: 80, targetPort: http, protocol: TCP }]
+
+  - it: uses service.port from values
+    set:
+      service: { port: 8080 }
+    asserts:
+      - equal: { path: "spec.ports[0].port", value: 8080 }
+
+  - it: has no client-IP affinity by default (behind cloudflared the client IP is a cloudflared pod, and Cilium only sends Services without it through Envoy for cookie stickiness)
+    asserts:
+      - equal: { path: spec.sessionAffinity, value: None }
+
+  - it: uses service.sessionAffinity from values
+    set:
+      service: { sessionAffinity: ClientIP }
+    asserts:
+      - equal: { path: spec.sessionAffinity, value: ClientIP }
+
+  - it: selects the blog pods
+    release: { name: blog }
+    asserts:
+      - equal:
+          path: spec.selector
+          value:
+            app.kubernetes.io/name: n20-blog
+            app.kubernetes.io/instance: blog
