@@ -1,5 +1,32 @@
 @page "/"
+@inject IPostStore Posts
 
 <PageTitle>n20.blog</PageTitle>
+<HeadContent><meta name="description" content="Nuno's notes on the homelab, .NET and whatever else." /></HeadContent>
 
-<p class="empty">No posts yet.</p>
+@if (_posts.Count == 0)
+{
+    <p class="empty">No posts yet.</p>
+}
+else
+{
+    <ol class="posts">
+        @foreach (var post in _posts)
+        {
+            <li class="item">
+                <PostMeta Date="post.PublishedAt!.Value" Minutes="PostMarkdown.ReadingMinutes(post.Body)" />
+                <h2><a href="/posts/@post.Slug">@post.Title</a></h2>
+                @if (!string.IsNullOrWhiteSpace(post.Summary))
+                {
+                    <p class="summary">@post.Summary</p>
+                }
+            </li>
+        }
+    </ol>
+}
+
+@code {
+    private IReadOnlyList<Post> _posts = [];
+
+    protected override async Task OnInitializedAsync() => _posts = await Posts.ListPublishedAsync();
+}

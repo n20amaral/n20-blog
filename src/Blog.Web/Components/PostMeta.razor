@@ -1,0 +1,8 @@
+@using System.Globalization
+@* "14 Dec 2026 · 3 min read". The date is the first publish, in UTC (the same as Lisbon in winter). *@
+<div class="meta"><time datetime="@Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)">@Date.ToString("d MMM yyyy", CultureInfo.InvariantCulture)</time> · @Minutes min read</div>
+
+@code {
+    [Parameter, EditorRequired] public DateTimeOffset Date { get; set; }
+    [Parameter, EditorRequired] public int Minutes { get; set; }
+}

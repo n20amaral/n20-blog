@@ -1,19 +1,20 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light" />
+    <meta name="theme-color" content="#ffffff" />
     <base href="/" />
-    <ResourcePreloader />
     <link rel="stylesheet" href="@Assets["app.css"]" />
-    <ImportMap />
     <HeadOutlet />
 </head>
 
 <body>
+    @* Readers get plain server-rendered HTML: no blazor.web.js, no circuit, no WebSocket, so any replica can
+       answer any request. The publishing area (milestone 4) adds the script only on its own pages. *@
     <Routes />
-    <script src="@Assets["_framework/blazor.web.js"]"></script>
 </body>
 
 </html>
