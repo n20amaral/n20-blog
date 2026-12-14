@@ -8,9 +8,16 @@ Personal blog for n20.space, in .NET 10 Blazor.
 
 ## Develop
 
+Needs a Postgres server.
+
 ```sh
+export BLOG_TEST_POSTGRES="Host=localhost;Username=postgres;Password=postgres"
 dotnet test
+
+export ConnectionStrings__Blog="Host=localhost;Database=blog;Username=postgres;Password=postgres"
+dotnet run --project src/Blog.Web -- --migrate
 dotnet run --project src/Blog.Web
+
 helm unittest charts/n20-blog
 ```
 
