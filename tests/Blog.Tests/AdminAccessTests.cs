@@ -99,3 +99,19 @@ public class AdminAccessTests(BlogFactory factory) : IClassFixture<BlogFactory>
         Assert.Contains("Audience", error.ToString());
     }
 }
+
+public class DefaultHubTests(BlogFactory factory) : IClassFixture<BlogFactory>
+{
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Theory]
+    [InlineData("/_blazor")]
+    [InlineData("/_blazor/negotiate")]
+    public async Task The_default_unprotected_circuit_hub_is_closed(string path)
+    {
+        // Blazor also maps its hub at /_blazor, outside Access. Nothing uses it, so nobody may open circuits there.
+        var response = await factory.CreateClient().PostAsync(path, null, Ct);
+
+        Assert.Equal(System.Net.HttpStatusCode.NotFound, response.StatusCode);
+    }
+}
