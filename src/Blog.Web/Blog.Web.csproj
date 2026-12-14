@@ -7,6 +7,10 @@
     <BlazorDisableThrowNavigationException>true</BlazorDisableThrowNavigationException>
   </PropertyGroup>
 
+  <ItemGroup>
+    <ProjectReference Include="..\Blog.Core\Blog.Core.csproj" />
+  </ItemGroup>
+
   <!-- Container image via `dotnet publish -t:PublishContainer` (no Dockerfile).
        Chiseled Ubuntu: no shell or package manager, runs as non-root user "app" on port 8080. -->
   <PropertyGroup>
@@ -16,6 +20,13 @@
     <ContainerUser>app</ContainerUser>
     <InvariantGlobalization>true</InvariantGlobalization>
   </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.4" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.16" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore" Version="10.0.16" />
+    <PackageReference Include="Microsoft.AspNetCore.DataProtection.EntityFrameworkCore" Version="10.0.16" />
+  </ItemGroup>
 
   <ItemGroup>
     <ContainerLabel Include="org.opencontainers.image.source" Value="https://github.com/n20amaral/n20-blog" />

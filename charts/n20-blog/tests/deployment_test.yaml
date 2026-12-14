@@ -1,6 +1,11 @@
 suite: deployment
 templates:
   - templates/deployment.yaml
+set:
+  database:
+    host: pg-rw.databases.svc
+    name: blog
+    secretName: blog-db
 chart:
   appVersion: 1.2.3
 tests:

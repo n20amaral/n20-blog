@@ -19,6 +19,16 @@ env:
 jobs:
   test:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      BLOG_TEST_POSTGRES: Host=localhost;Username=postgres;Password=postgres
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-dotnet@v6
@@ -36,7 +46,9 @@ jobs:
         with:
           version: ${{ env.HELM_VERSION }}
       - run: helm plugin install https://github.com/helm-unittest/helm-unittest --version "$HELM_UNITTEST_VERSION" --verify=false
-      - run: helm lint charts/n20-blog --strict
+      - run: >
+          helm lint charts/n20-blog --strict
+          --set database.host=lint --set database.name=lint --set database.secretName=lint
       - run: helm unittest charts/n20-blog
 
   image:
